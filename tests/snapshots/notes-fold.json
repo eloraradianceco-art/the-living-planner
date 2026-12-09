@@ -1,0 +1,33 @@
+{
+ "phone": {
+  "rowsShown": 4,
+  "shortShownWhole": true,
+  "longFolded": true,
+  "manyLinesFolded": true,
+  "titleOnlyHasNoButton": true,
+  "foldedIsTwoLines": true,
+  "opensOnButton": true,
+  "othersStayFolded": true,
+  "closesOnTextTap": true,
+  "opensOnTextTap": true,
+  "editAndDeleteStillThere": true,
+  "searchFindsTextInsideAFoldedNote": true,
+  "noSidewaysScroll": true
+ },
+ "ipad": {
+  "rowsShown": 4,
+  "shortShownWhole": true,
+  "longFolded": true,
+  "manyLinesFolded": true,
+  "titleOnlyHasNoButton": true,
+  "foldedIsTwoLines": true,
+  "opensOnButton": true,
+  "othersStayFolded": true,
+  "closesOnTextTap": true,
+  "opensOnTextTap": true,
+  "editAndDeleteStillThere": true,
+  "searchFindsTextInsideAFoldedNote": true,
+  "noSidewaysScroll": true
+ },
+ "errors": []
+}

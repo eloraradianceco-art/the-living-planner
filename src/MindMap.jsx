@@ -197,6 +197,36 @@ function MapStarter({ onCreate, onCancel, first }) {
   )
 }
 
+// Every map, in one folded row (2026-12-09). Maps were always saved as you worked, and starting a new one kept the old
+// ones, but the only way back was a small dropdown and "Delete map" appeared only with the center idea selected.
+function SavedMaps({ list, currentId, onOpen, onDelete }) {
+  if (!list.length) return null
+  const byNewest = list.slice().sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
+  const when = (m) => { const t = m.updatedAt || m.createdAt; if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) } catch { return '' } }
+  return (
+    <details className="mm-saved">
+      <summary>
+        <span aria-hidden="true">🗂️</span>
+        <span className="mm-saved-label">Saved maps<span className="mm-saved-sub">{list.length} map{list.length === 1 ? '' : 's'} · saved as you work</span></span>
+        <span aria-hidden="true" className="fold-caret">▾</span>
+      </summary>
+      <ul className="mm-saved-list">
+        {byNewest.map((m) => {
+          const ideas = Math.max(0, (m.nodes || []).length - 1), open = m.id === currentId
+          return (
+            <li key={m.id} className="mm-saved-row" data-map-open={open ? 'yes' : 'no'}>
+              <span className="mm-saved-text"><span className="mm-saved-title">{m.title || 'Untitled map'}</span>
+                <span className="mm-saved-meta">{[`${ideas} idea${ideas === 1 ? '' : 's'}`, when(m), open ? 'open now' : ''].filter(Boolean).join(' · ')}</span></span>
+              {!open && <button type="button" className="ghost-btn mm-small" onClick={() => onOpen(m.id)}>Open</button>}
+              <button type="button" className="ghost-btn mm-small" style={{ color: 'var(--danger)' }} aria-label={`Delete the map ${m.title || 'Untitled map'}`} onClick={() => onDelete(m.id)}>Delete</button>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
 export default function MindMapTab({ maps = [], onSave, tasks = [], onMakeTask }) {
   const navigate = useNavigate()
   const list = Array.isArray(maps) ? maps : []
@@ -309,11 +339,15 @@ export default function MindMapTab({ maps = [], onSave, tasks = [], onMakeTask }
     setSelId(n.parent)
   }
   const createMap = (m) => { onSave([...list, m]); setCurrentId(m.id); setCreating(false) }
-  const deleteMap = () => {
-    if (!map || !window.confirm(`Delete the map "${map.title}"? This can't be undone.`)) return
-    const rest = list.filter((m) => m.id !== map.id)
-    onSave(rest); setCurrentId(rest[0]?.id || null)
+  const deleteMapById = (id) => {
+    const target = list.find((m) => m.id === id)
+    if (!target || !window.confirm(`Delete the map "${target.title}"? This can't be undone.`)) return
+    const rest = list.filter((m) => m.id !== id)
+    onSave(rest)
+    if (!map || map.id === id) setCurrentId(rest[0]?.id || null)
   }
+  const deleteMap = () => { if (map) deleteMapById(map.id) }
+  const openMap = (id) => { setCurrentId(id); setCreating(false); setSelId(null) }
 
   // Selection panel drafts
   const [renameDraft, setRenameDraft] = useState('')
@@ -408,6 +442,7 @@ export default function MindMapTab({ maps = [], onSave, tasks = [], onMakeTask }
         <p className="eyebrow">Mind Map</p>
         <h3 style={{ margin: '4px 0 10px' }}>{list.length ? 'New Mind Map' : 'Start a Mind Map'}</h3>
         <MapStarter first={!list.length} onCreate={createMap} onCancel={list.length ? () => setCreating(false) : null} />
+        <SavedMaps list={list} currentId={null} onOpen={openMap} onDelete={deleteMapById} />
       </section>
     )
   }
@@ -563,6 +598,7 @@ export default function MindMapTab({ maps = [], onSave, tasks = [], onMakeTask }
       ) : (
         <p className="muted mm-hint">Tap an idea to rename it or add branches. Drag to move around; pinch or use + / − to zoom.</p>
       )}
+      <SavedMaps list={list} currentId={map.id} onOpen={openMap} onDelete={deleteMapById} />
     </section>
   )
 }

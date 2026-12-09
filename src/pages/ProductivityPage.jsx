@@ -62,6 +62,66 @@ function NoteComposer({ onSave }) {
 }
 
 
+// One saved note (2026-12-09). Long notes filled the page, so a note longer than two lines shows its first two lines
+// and opens on tap. Short notes are shown whole, with nothing to tap.
+const NOTE_FOLD_CHARS = 110, NOTE_FOLD_LINES = 2
+const isLongNote = (text) => { const t = String(text || ''); return t.length > NOTE_FOLD_CHARS || t.split('\n').length > NOTE_FOLD_LINES }
+function NoteRow({ note, onEdit, onDelete }) {
+  const [open, setOpen] = useState(false)
+  const long = isLongNote(note.content)
+  const folded = long && !open
+  return (
+    <div className="note-row" data-note-folded={folded ? 'yes' : 'no'} style={{padding:'12px 0',borderBottom:'1px solid var(--border)'}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}}>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontWeight:600,fontSize:'.9rem',marginBottom:4}}>{note.title}</div>
+          {note.content && <div className="note-body" onClick={long ? () => setOpen(o => !o) : undefined}
+            style={{fontSize:'.85rem',color:'var(--ink2)',lineHeight:1.6,whiteSpace:'pre-wrap',overflowWrap:'anywhere',cursor:long?'pointer':'auto',
+              ...(folded ? {display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:NOTE_FOLD_LINES,overflow:'hidden'} : {})}}>{note.content}</div>}
+          {long && <button type="button" className="note-more" aria-expanded={open} onClick={() => setOpen(o => !o)}
+            style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.8rem',fontWeight:600,padding:'6px 0 2px',fontFamily:'inherit'}}>{open ? 'Show less ▴' : 'Show more ▾'}</button>}
+          <div className="muted" style={{fontSize:'.72rem',marginTop:4}}>{[note.category||'General', note.date ? shortDate(String(note.date).slice(0, 10)) : ''].filter(Boolean).join(' · ')}</div>
+        </div>
+        <div style={{display:'flex',gap:6,flexShrink:0}}>
+          <button onClick={() => onEdit('note', note)}
+            title="Edit note"
+            style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.85rem',padding:'4px 8px'}}>Edit</button>
+          <button onClick={() => {
+            if (window.confirm(`Delete note "${note.title}"?`)) onDelete('note', note.id)
+          }}
+            title="Delete note"
+            style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer',fontSize:'1rem',padding:'4px 8px'}}>✕</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// One saved brain dump: the day it was saved, two lines of it, and the rest on tap.
+function SavedDump({ dump, onReopen, onDelete }) {
+  const [open, setOpen] = useState(false)
+  const long = isLongNote(dump.text), folded = long && !open
+  const day = (() => { try { return new Date(dump.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) } catch { return '' } })()
+  return (
+    <div className="bd-row" data-dump-folded={folded ? 'yes' : 'no'} style={{padding:'12px 0',borderTop:'1px solid var(--border)'}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
+        <div style={{fontWeight:600,fontSize:'.85rem'}}>{day || 'Saved dump'}</div>
+        <div style={{display:'flex',gap:6,flexShrink:0}}>
+          <button type="button" onClick={() => onReopen(dump)} title="Put back in the box"
+            style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.82rem',padding:'4px 8px'}}>Edit</button>
+          <button type="button" onClick={() => onDelete(dump)} title="Delete saved brain dump" aria-label="Delete saved brain dump"
+            style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer',fontSize:'1rem',padding:'4px 8px'}}>✕</button>
+        </div>
+      </div>
+      <div className="bd-body" onClick={long ? () => setOpen(o => !o) : undefined}
+        style={{fontSize:'.85rem',fontFamily:'var(--serif)',color:'var(--ink2)',lineHeight:1.6,whiteSpace:'pre-wrap',overflowWrap:'anywhere',marginTop:4,cursor:long?'pointer':'auto',
+          ...(folded ? {display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:NOTE_FOLD_LINES,overflow:'hidden'} : {})}}>{dump.text}</div>
+      {long && <button type="button" className="note-more" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.8rem',fontWeight:600,padding:'6px 0 2px',fontFamily:'inherit'}}>{open ? 'Show less ▴' : 'Show more ▾'}</button>}
+    </div>
+  )
+}
+
 function ProductivityPage({ tasks, notes: propNotes, onQuickCreate, onToggle, onEdit, onDelete, saveItem, settings, isPro = false, onUpgrade = () => {} }) {
   const { user } = useAuth()
 
@@ -94,6 +154,7 @@ function ProductivityPage({ tasks, notes: propNotes, onQuickCreate, onToggle, on
   const applyProductivity = (key, v) => {
     const set = {
       checklists: () => setChecklists(v || []), brainDump: () => setBrainDump(v || []),
+      brainDumps: () => setBrainDumps(Array.isArray(v) ? v : []),
       mindMaps: () => setMindMaps(Array.isArray(v) ? v : []),
     }[key]
     if (!set) return false
@@ -195,6 +256,23 @@ function ProductivityPage({ tasks, notes: propNotes, onQuickCreate, onToggle, on
 
   const saveChecklists = (c) => { setChecklists(c); syncPageData('checklists', c) }
   // Mind maps: a list of maps, each a flat list of ideas (see MindMap.jsx)
+  // Saved brain dumps (2026-12-09): "Save" files what is in the box under it and clears the box for the next one.
+  const [brainDumps, setBrainDumps] = useState(() => { const v = lsGet('brainDumps', []); return Array.isArray(v) ? v : [] })
+  const [brainSavedAt, setBrainSavedAt] = useState(0)
+  const saveBrainDumps = (v) => { setBrainDumps(v); syncPageData('brainDumps', v) }
+  const fileBrainDump = () => {
+    const text = String(brainDump || '').trim()
+    if (!text) return
+    saveBrainDumps([{ id: 'bd' + Date.now().toString(36), text, at: Date.now() }, ...brainDumps])
+    saveBrainDump('', true); setBrainSavedAt(Date.now())
+  }
+  const reopenBrainDump = (d) => {
+    const now = String(brainDump || '').trim()
+    if (now && !window.confirm('Put this saved dump back in the box? What is in the box now will be added after it.')) return
+    saveBrainDump(now ? d.text + '\n\n' + now : d.text, true)
+    saveBrainDumps(brainDumps.filter((x) => x.id !== d.id))
+  }
+  const deleteBrainDump = (d) => { if (window.confirm("Delete this saved brain dump? This can't be undone.")) saveBrainDumps(brainDumps.filter((x) => x.id !== d.id)) }
   const [mindMaps, setMindMaps] = useState(() => { const v = lsGet('mindMaps', []); return Array.isArray(v) ? v : [] })
   const saveMindMaps = (v) => { setMindMaps(v); syncPageData('mindMaps', v) }
   const mindMapTask = (text) => saveItem('task', { title: text, date: TODAY, time: '', endTime: '', category: 'Productivity', linkedGoalId: '', linkedProjectId: '', priority: 'Medium', completed: false, recurrence: 'none' }, 'create')
@@ -213,10 +291,25 @@ function ProductivityPage({ tasks, notes: propNotes, onQuickCreate, onToggle, on
           <textarea value={brainDump} onChange={e => saveBrainDump(e.target.value)}
             placeholder="Start typing freely... no structure needed."
             style={{ width: '100%', minHeight: 300, padding: 14, border: '1.5px solid var(--border2)', borderRadius: 'var(--radius-sm)', fontSize: '.9rem', fontFamily: 'var(--serif)', lineHeight: 1.7, resize: 'vertical', background: 'var(--warm-white)', color: 'var(--ink)', boxSizing: 'border-box' }} />
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:8}}>
-            <p style={{ fontSize: '.75rem', color: 'var(--muted)', margin:0 }}>Saved automatically as you type.</p>
-            <button onClick={()=>{ if (String(brainDump || '').trim() && window.confirm('Clear your whole brain dump? This can\'t be undone.')) saveBrainDump('', true) }} style={{background:'none',border:'1px solid var(--border)',borderRadius:6,padding:'4px 10px',fontSize:'.75rem',color:'var(--muted)',cursor:'pointer'}}>Clear</button>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:8}}>
+            <p style={{ fontSize: '.75rem', color: 'var(--muted)', margin:0, flex:'1 1 150px' }} aria-live="polite">{brainSavedAt && !String(brainDump || '').trim() ? 'Saved below. The box is clear for the next one.' : 'Kept as you type. Save files it below.'}</p>
+            <div style={{display:'flex',gap:8}}>
+              <button onClick={()=>{ if (String(brainDump || '').trim() && window.confirm('Clear your whole brain dump? This can\'t be undone.')) saveBrainDump('', true) }} style={{background:'none',border:'1px solid var(--border)',borderRadius:6,padding:'4px 10px',fontSize:'.75rem',color:'var(--muted)',cursor:'pointer'}}>Clear</button>
+              <button type="button" className="primary-btn" data-bd-save disabled={!String(brainDump || '').trim()} onClick={fileBrainDump} style={{padding:'6px 16px',fontSize:'.8rem'}}>Save</button>
+            </div>
           </div>
+          {brainDumps.length > 0 && (
+            <details className="bd-saved">
+              <summary>
+                <span aria-hidden="true">🗂️</span>
+                <span className="mm-saved-label">Saved brain dumps<span className="mm-saved-sub">{brainDumps.length} saved · newest first</span></span>
+                <span aria-hidden="true" className="fold-caret">▾</span>
+              </summary>
+              <div className="bd-saved-list">
+                {brainDumps.map((d) => <SavedDump key={d.id} dump={d} onReopen={reopenBrainDump} onDelete={deleteBrainDump} />)}
+              </div>
+            </details>
+          )}
         </section>
       ))}
 
@@ -364,25 +457,7 @@ function ProductivityPage({ tasks, notes: propNotes, onQuickCreate, onToggle, on
               // Pinned first, then newest (they arrived in random id order)
               .slice().sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || String(b.date || b.created_at || '').localeCompare(String(a.date || a.created_at || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))
               .map(note => (
-                <div key={note.id} style={{padding:'12px 0',borderBottom:'1px solid var(--border)'}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}}>
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontWeight:600,fontSize:'.9rem',marginBottom:4}}>{note.title}</div>
-                      {note.content && <div style={{fontSize:'.85rem',color:'var(--ink2)',lineHeight:1.6,whiteSpace:'pre-wrap'}}>{note.content}</div>}
-                      <div className="muted" style={{fontSize:'.72rem',marginTop:4}}>{[note.category||'General', note.date ? shortDate(String(note.date).slice(0, 10)) : ''].filter(Boolean).join(' · ')}</div>
-                    </div>
-                    <div style={{display:'flex',gap:6,flexShrink:0}}>
-                      <button onClick={() => onEdit('note', note)}
-                        title="Edit note"
-                        style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.85rem',padding:'4px 8px'}}>Edit</button>
-                      <button onClick={() => {
-                        if (window.confirm(`Delete note "${note.title}"?`)) onDelete('note', note.id)
-                      }}
-                        title="Delete note"
-                        style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer',fontSize:'1rem',padding:'4px 8px'}}>✕</button>
-                    </div>
-                  </div>
-                </div>
+                <NoteRow key={note.id} note={note} onEdit={onEdit} onDelete={onDelete} />
               ))
           }
         </section>

@@ -2198,6 +2198,19 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 .mm-swatch.on { box-shadow: 0 0 0 2.5px var(--ink); }
 .mm-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .mm-hint { font-size: .78rem; margin: 10px 2px 0; }
+/* Saved maps and saved brain dumps: one folded row under the working area (2026-12-09) */
+details.mm-saved, details.bd-saved { margin-top: 14px; border: 1px solid var(--stone2, var(--border)); border-radius: 14px; background: var(--warm-white); overflow: hidden; }
+details.mm-saved > summary, details.bd-saved > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; }
+details.mm-saved > summary::-webkit-details-marker, details.bd-saved > summary::-webkit-details-marker { display: none; }
+.mm-saved-label { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; font-size: .92rem; color: var(--ink); }
+.mm-saved-sub { font-weight: 400; font-size: .75rem; color: var(--muted); }
+.mm-saved-list { list-style: none; margin: 0; padding: 0 14px 8px; }
+.mm-saved-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
+.mm-saved-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mm-saved-title { font-weight: 600; font-size: .88rem; color: var(--ink); overflow-wrap: anywhere; }
+.mm-saved-meta { font-size: .74rem; color: var(--muted); }
+.bd-saved-list { padding: 0 14px 6px; }
+
 .mm-starter input { width: 100%; }
 
 /* Home rows (2026-11-19): a card inside an open row fills the row and drops its own outer gap */
