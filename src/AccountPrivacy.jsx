@@ -10,7 +10,7 @@ const LINKS = [
   { icon: '📄', label: 'Terms of Service', href: 'https://eloraradiance.com/terms.html', action: 'Read' },
   { icon: '💬', label: 'Help & Support', href: 'https://eloraradiance.com/support.html', action: 'Open' },
 ]
-const SHARED_ACCOUNT = 'This permanently deletes your Elora Radiance account and everything saved in it, in every app: Anchored Steps Year 1 and Year 2, Armed & Anchored, and The Red Letters. That includes your journals, progress, saved verses, reminders and reviews. It can\'t be undone.'
+const SHARED_ACCOUNT = 'This permanently deletes your Elora Radiance account and everything saved in it, in every app: Anchored Steps Year 1 and Year 2, Armed & Anchored, The Red Letters and Anchored Together. That includes your journals, progress, saved verses, reminders and reviews. It can\'t be undone.'
 
 export default function AccountPrivacy({ supabase, theme: t, label = 'Privacy & Account', deletes = SHARED_ACCOUNT }) {
   const body = t.body || "'EB Garamond',Georgia,serif"

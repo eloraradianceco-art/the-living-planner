@@ -286,6 +286,7 @@ function MorePage({ profile, settings, updateProfile, updateSettings, onEdit, on
           { label:'Anchored Steps · Year 2', desc:'52 weeks of deeper study', url:'https://steps2.eloraradiance.com/', icon:'⚓' },
           { label:'The Red Letters', desc:'The words of Jesus by theme — free', url:'https://redletters.eloraradiance.com/', icon:'✦' },
           { label:'Anchored Verse', desc:'Scripture for every emotion — free', url:'https://verse.eloraradiance.com/', icon:'📖' },
+          { label:'Anchored Together', desc:'A weekly check-in for married couples', url:'https://together.eloraradiance.com/', icon:'💍' },
         ].map(app => (
           <a key={app.url} href={app.url} target="_blank" rel="noopener noreferrer" style={{
             display:'flex', alignItems:'center', gap:12, padding:'12px 14px', marginBottom:8,
