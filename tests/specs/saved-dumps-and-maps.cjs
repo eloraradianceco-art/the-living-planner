@@ -1,6 +1,7 @@
 // Brain Dump "Save" and the Saved maps list (2026-12-09).
-// Brain Dump: Save files what is in the box into a folded list under the box and clears the box; a saved dump can be
-// opened, put back in the box, or deleted. Mind Map: every map is listed in a folded row, with Open and Delete.
+// Brain Dump: Save files what is in the box as a drop-down box under the type box and clears it; a saved dump can be
+// opened, put back in the box, or deleted. Mind Map: every map is its own drop-down box, with Open and Delete inside.
+// (2026-12-24: each saved item is its own drop-down box; before, they sat inside one folded list.)
 // Run with: npm test -- saved-dumps-and-maps
 const H = require('../harness.cjs')
 const { chromium, devices } = H
@@ -25,58 +26,65 @@ const LONG = 'Everything on my mind tonight. The budget is not done and I keep p
     const box = p.getByPlaceholder('Start typing freely... no structure needed.')
     const save = p.locator('[data-bd-save]')
     r.saveOffWhenBoxEmpty = await save.isDisabled()
-    r.noSavedListYet = (await p.locator('details.bd-saved').count()) === 0
+    r.noSavedListYet = (await p.locator('.bd-saved').count()) === 0
     await box.fill(LONG); await p.waitForTimeout(200)
     r.saveOnWithText = await save.isEnabled()
     await save.click(); await p.waitForTimeout(400)
     r.boxClearedAfterSave = (await box.inputValue()) === ''
-    r.savedListAppears = (await p.locator('details.bd-saved').count()) === 1
-    r.savedListStartsFolded = !(await p.locator('details.bd-saved').evaluate((d) => d.open))
-    r.savedListIsBelowTheBox = (await p.locator('details.bd-saved').boundingBox()).y > (await box.boundingBox()).y + (await box.boundingBox()).height
-    r.countShown = /1 saved/.test(await p.locator('details.bd-saved summary').innerText())
+    r.savedBoxAppears = (await p.locator('details.bd-row').count()) === 1
+    r.savedBoxStartsClosed = !(await p.locator('details.bd-row').first().evaluate((d) => d.open))
+    r.savedBoxIsBelowTheTypeBox = (await p.locator('details.bd-row').first().boundingBox()).y > (await box.boundingBox()).y + (await box.boundingBox()).height
+    r.countShown = /1 saved/.test(await p.locator('.bd-saved .item-fold-heading').innerText())
+    r.closedBoxShowsDayAndFirstLine = /Wed, Dec 9/.test(await p.locator('details.bd-row summary').first().innerText()) && /Everything on my mind tonight/.test(await p.locator('details.bd-row summary').first().innerText())
     await p.clock.fastForward(1500); await p.waitForTimeout(300)
     const inDb = await saved('brainDumps')
     r.savedToAccount = Array.isArray(inDb) && inDb.length === 1 && inDb[0].text === LONG
     r.boxClearedInAccount = !(await saved('brainDump'))
     await box.fill('Second one, short.'); await save.click(); await p.waitForTimeout(300)
-    await p.locator('details.bd-saved summary').click(); await p.waitForTimeout(200)
-    const rows = p.locator('.bd-row')
+    const rows = p.locator('details.bd-row')
     r.twoSavedNewestFirst = (await rows.count()) === 2 && /Second one/.test(await rows.nth(0).innerText())
-    r.longOneFolded = (await rows.nth(1).getAttribute('data-dump-folded')) === 'yes' && (await rows.nth(0).getAttribute('data-dump-folded')) === 'no'
-    await rows.nth(1).locator('.note-more').click(); await p.waitForTimeout(200)
-    r.longOneOpens = (await rows.nth(1).getAttribute('data-dump-folded')) === 'no' && /END OF THE DUMP/.test(await rows.nth(1).innerText())
+    r.bothClosed = await rows.evaluateAll((ds) => ds.every((d) => !d.open))
+    r.closedBoxIsOneRowTall = (await rows.nth(1).boundingBox()).height <= 64
+    await rows.nth(1).locator('summary').click(); await p.waitForTimeout(200)
+    r.longOneOpens = (await rows.nth(1).evaluate((d) => d.open)) && (await rows.nth(1).locator('.bd-body').isVisible()) && /END OF THE DUMP/.test(await rows.nth(1).locator('.bd-body').innerText())
+    await rows.nth(0).locator('summary').click(); await p.waitForTimeout(200)
     if (name === 'phone') await p.locator('section.card').filter({ has: box }).first().screenshot({ path: H.OUT + '/saved-dumps.png' })
     await rows.nth(0).getByTitle('Put back in the box').click(); await p.waitForTimeout(300)
-    r.editPutsItBackInTheBox = (await box.inputValue()) === 'Second one, short.' && (await p.locator('.bd-row').count()) === 1
-    await p.locator('.bd-row').first().getByTitle('Delete saved brain dump').click(); await p.waitForTimeout(300)
-    r.deleteRemovesIt = (await p.locator('.bd-row').count()) === 0 && (await p.locator('details.bd-saved').count()) === 0
+    r.editPutsItBackInTheBox = (await box.inputValue()) === 'Second one, short.' && (await p.locator('details.bd-row').count()) === 1
+    await p.locator('details.bd-row').first().getByTitle('Delete saved brain dump').click(); await p.waitForTimeout(300)
+    r.deleteRemovesIt = (await p.locator('details.bd-row').count()) === 0 && (await p.locator('.bd-saved').count()) === 0
     await p.clock.fastForward(1500); await p.waitForTimeout(300)
     r.deleteReachesAccount = ((await saved('brainDumps')) || []).length === 0
     await box.fill('Kept across a reload.'); await save.click(); await p.clock.fastForward(1500); await p.waitForTimeout(300)
     await p.reload(); await p.waitForTimeout(1800)
-    r.stillThereAfterReload = /1 saved/.test(await p.locator('details.bd-saved summary').innerText())
+    r.stillThereAfterReload = (await p.locator('details.bd-row').count()) === 1 && /Kept across a reload/.test(await p.locator('details.bd-row summary').innerText())
 
     // ── Mind Map ──
     await p.goto(APP + '/productivity?tab=mindmap'); await p.waitForTimeout(1600)
     const make = async (title) => { await p.locator('#mm-new-title').fill(title); await p.getByRole('button', { name: 'Create map' }).click(); await p.waitForTimeout(400) }
-    r.noSavedMapsBeforeFirst = (await p.locator('details.mm-saved').count()) === 0
+    r.noSavedMapsBeforeFirst = (await p.locator('.mm-saved').count()) === 0
     await make('First map')
-    r.listAppearsWithOne = /1 map\b/.test(await p.locator('details.mm-saved summary').innerText())
+    r.listAppearsWithOne = /1 map\b/.test(await p.locator('.mm-saved .item-fold-heading').innerText()) && (await p.locator('details.mm-saved-row').count()) === 1
     await p.getByRole('button', { name: '+ New map' }).click(); await p.waitForTimeout(300)
-    r.oldMapsListedOnTheNewMapScreen = (await p.locator('details.mm-saved').count()) === 1
+    r.oldMapsListedOnTheNewMapScreen = (await p.locator('details.mm-saved-row').count()) === 1
     await make('Second map')
     await p.getByRole('button', { name: '+ New map' }).click(); await p.waitForTimeout(300); await make('Third map')
     await p.clock.fastForward(1500); await p.waitForTimeout(300)
     r.allThreeSaved = ((await saved('mindMaps')) || []).map((m) => m.title).sort().join('|') === 'First map|Second map|Third map'
-    await p.locator('details.mm-saved summary').click(); await p.waitForTimeout(200)
-    const mrow = (t) => p.locator('.mm-saved-row').filter({ hasText: t })
-    r.threeListed = (await p.locator('.mm-saved-row').count()) === 3
+    const mrow = (t) => p.locator('details.mm-saved-row').filter({ hasText: t })
+    const openBox = async (t) => { if (!(await mrow(t).evaluate((d) => d.open))) { await mrow(t).locator('summary').click(); await p.waitForTimeout(150) } }
+    r.threeListed = (await p.locator('details.mm-saved-row').count()) === 3
+    r.mapBoxesStartClosed = await p.locator('details.mm-saved-row').evaluateAll((ds) => ds.every((d) => !d.open))
+    await openBox('Third map')
     r.openOneIsMarked = (await mrow('Third map').getAttribute('data-map-open')) === 'yes' && (await mrow('Third map').getByRole('button', { name: 'Open' }).count()) === 0
-    if (name === 'phone') await p.locator('details.mm-saved').screenshot({ path: H.OUT + '/saved-maps.png' })
+    if (name === 'phone') await p.locator('.mm-saved').screenshot({ path: H.OUT + '/saved-maps.png' })
+    await openBox('First map')
     await mrow('First map').getByRole('button', { name: 'Open' }).click(); await p.waitForTimeout(400)
     r.openBringsUpTheOldMap = (await p.locator('.mm-node[aria-label^="First map"]').count()) >= 1 && (await mrow('First map').getAttribute('data-map-open')) === 'yes'
+    await openBox('Second map')
     await mrow('Second map').getByRole('button', { name: /Delete the map Second map/ }).click(); await p.waitForTimeout(400)
-    r.deleteAnotherKeepsThisOneOpen = (await p.locator('.mm-saved-row').count()) === 2 && (await p.locator('.mm-node[aria-label^="First map"]').count()) >= 1
+    r.deleteAnotherKeepsThisOneOpen = (await p.locator('details.mm-saved-row').count()) === 2 && (await p.locator('.mm-node[aria-label^="First map"]').count()) >= 1
+    await openBox('First map')
     await mrow('First map').getByRole('button', { name: /Delete the map First map/ }).click(); await p.waitForTimeout(400)
     r.deleteTheOpenOneShowsTheOther = (await p.locator('.mm-node[aria-label^="Third map"]').count()) >= 1
     await p.clock.fastForward(1500); await p.waitForTimeout(300)

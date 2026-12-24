@@ -62,63 +62,46 @@ function NoteComposer({ onSave }) {
 }
 
 
-// One saved note (2026-12-09). Long notes filled the page, so a note longer than two lines shows its first two lines
-// and opens on tap. Short notes are shown whole, with nothing to tap.
-const NOTE_FOLD_CHARS = 110, NOTE_FOLD_LINES = 2
-const isLongNote = (text) => { const t = String(text || ''); return t.length > NOTE_FOLD_CHARS || t.split('\n').length > NOTE_FOLD_LINES }
+// One saved note: a drop-down box like the rest of the app (2026-12-24). Closed, it is one row: the title, with
+// its category and date under it. Tap it and the note opens with Edit and Delete.
 function NoteRow({ note, onEdit, onDelete }) {
-  const [open, setOpen] = useState(false)
-  const long = isLongNote(note.content)
-  const folded = long && !open
+  const sub = [note.category||'General', note.date ? shortDate(String(note.date).slice(0, 10)) : ''].filter(Boolean).join(' · ')
   return (
-    <div className="note-row" data-note-folded={folded ? 'yes' : 'no'} style={{padding:'12px 0',borderBottom:'1px solid var(--border)'}}>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}}>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontWeight:600,fontSize:'.9rem',marginBottom:4}}>{note.title}</div>
-          {note.content && <div className="note-body" onClick={long ? () => setOpen(o => !o) : undefined}
-            style={{fontSize:'.85rem',color:'var(--ink2)',lineHeight:1.6,whiteSpace:'pre-wrap',overflowWrap:'anywhere',cursor:long?'pointer':'auto',
-              ...(folded ? {display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:NOTE_FOLD_LINES,overflow:'hidden'} : {})}}>{note.content}</div>}
-          {long && <button type="button" className="note-more" aria-expanded={open} onClick={() => setOpen(o => !o)}
-            style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.8rem',fontWeight:600,padding:'6px 0 2px',fontFamily:'inherit'}}>{open ? 'Show less ▴' : 'Show more ▾'}</button>}
-          <div className="muted" style={{fontSize:'.72rem',marginTop:4}}>{[note.category||'General', note.date ? shortDate(String(note.date).slice(0, 10)) : ''].filter(Boolean).join(' · ')}</div>
-        </div>
-        <div style={{display:'flex',gap:6,flexShrink:0}}>
-          <button onClick={() => onEdit('note', note)}
-            title="Edit note"
-            style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.85rem',padding:'4px 8px'}}>Edit</button>
-          <button onClick={() => {
-            if (window.confirm(`Delete note "${note.title}"?`)) onDelete('note', note.id)
-          }}
-            title="Delete note"
-            style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer',fontSize:'1rem',padding:'4px 8px'}}>✕</button>
+    <details className="item-fold note-row">
+      <summary>
+        <span className="item-fold-label"><span className="item-fold-title">{note.title || 'Untitled note'}</span><span className="item-fold-sub">{sub}</span></span>
+        <span aria-hidden="true" className="fold-caret">▾</span>
+      </summary>
+      <div className="item-fold-body">
+        {note.content && <div className="note-body">{note.content}</div>}
+        <div className="item-fold-actions">
+          <button type="button" className="ghost-btn mm-small" title="Edit note" onClick={() => onEdit('note', note)}>Edit</button>
+          <button type="button" className="ghost-btn mm-small" title="Delete note" style={{ color: 'var(--danger)' }}
+            onClick={() => { if (window.confirm(`Delete note "${note.title}"?`)) onDelete('note', note.id) }}>Delete</button>
         </div>
       </div>
-    </div>
+    </details>
   )
 }
 
-// One saved brain dump: the day it was saved, two lines of it, and the rest on tap.
+// One saved brain dump: a drop-down box with the day it was saved and its first line. Open, it shows all of it.
 function SavedDump({ dump, onReopen, onDelete }) {
-  const [open, setOpen] = useState(false)
-  const long = isLongNote(dump.text), folded = long && !open
   const day = (() => { try { return new Date(dump.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) } catch { return '' } })()
+  const first = String(dump.text || '').split('\n').find((l) => l.trim()) || ''
   return (
-    <div className="bd-row" data-dump-folded={folded ? 'yes' : 'no'} style={{padding:'12px 0',borderTop:'1px solid var(--border)'}}>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
-        <div style={{fontWeight:600,fontSize:'.85rem'}}>{day || 'Saved dump'}</div>
-        <div style={{display:'flex',gap:6,flexShrink:0}}>
-          <button type="button" onClick={() => onReopen(dump)} title="Put back in the box"
-            style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.82rem',padding:'4px 8px'}}>Edit</button>
-          <button type="button" onClick={() => onDelete(dump)} title="Delete saved brain dump" aria-label="Delete saved brain dump"
-            style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer',fontSize:'1rem',padding:'4px 8px'}}>✕</button>
+    <details className="item-fold bd-row">
+      <summary>
+        <span className="item-fold-label"><span className="item-fold-title">{day || 'Saved dump'}</span><span className="item-fold-sub item-fold-clip">{first}</span></span>
+        <span aria-hidden="true" className="fold-caret">▾</span>
+      </summary>
+      <div className="item-fold-body">
+        <div className="bd-body">{dump.text}</div>
+        <div className="item-fold-actions">
+          <button type="button" className="ghost-btn mm-small" title="Put back in the box" onClick={() => onReopen(dump)}>Edit</button>
+          <button type="button" className="ghost-btn mm-small" title="Delete saved brain dump" aria-label="Delete saved brain dump" style={{ color: 'var(--danger)' }} onClick={() => onDelete(dump)}>Delete</button>
         </div>
       </div>
-      <div className="bd-body" onClick={long ? () => setOpen(o => !o) : undefined}
-        style={{fontSize:'.85rem',fontFamily:'var(--serif)',color:'var(--ink2)',lineHeight:1.6,whiteSpace:'pre-wrap',overflowWrap:'anywhere',marginTop:4,cursor:long?'pointer':'auto',
-          ...(folded ? {display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:NOTE_FOLD_LINES,overflow:'hidden'} : {})}}>{dump.text}</div>
-      {long && <button type="button" className="note-more" aria-expanded={open} onClick={() => setOpen(o => !o)}
-        style={{background:'none',border:'none',color:'var(--teal)',cursor:'pointer',fontSize:'.8rem',fontWeight:600,padding:'6px 0 2px',fontFamily:'inherit'}}>{open ? 'Show less ▴' : 'Show more ▾'}</button>}
-    </div>
+    </details>
   )
 }
 
@@ -299,16 +282,10 @@ function ProductivityPage({ tasks, notes: propNotes, onQuickCreate, onToggle, on
             </div>
           </div>
           {brainDumps.length > 0 && (
-            <details className="bd-saved">
-              <summary>
-                <span aria-hidden="true">🗂️</span>
-                <span className="mm-saved-label">Saved brain dumps<span className="mm-saved-sub">{brainDumps.length} saved · newest first</span></span>
-                <span aria-hidden="true" className="fold-caret">▾</span>
-              </summary>
-              <div className="bd-saved-list">
-                {brainDumps.map((d) => <SavedDump key={d.id} dump={d} onReopen={reopenBrainDump} onDelete={deleteBrainDump} />)}
-              </div>
-            </details>
+            <div className="bd-saved">
+              <p className="item-fold-heading">Saved brain dumps<span> · {brainDumps.length} saved, newest first</span></p>
+              {brainDumps.map((d) => <SavedDump key={d.id} dump={d} onReopen={reopenBrainDump} onDelete={deleteBrainDump} />)}
+            </div>
           )}
         </section>
       ))}

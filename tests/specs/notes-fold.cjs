@@ -1,4 +1,4 @@
-// Notes list (2026-12-09): a long note shows two lines and opens on tap; a short note is shown whole.
+// Notes list (2026-12-24): every note is a drop-down box. Closed, it shows the title, category and date; tap to open.
 // Run with: npm test -- notes-fold
 const H = require('../harness.cjs')
 const { chromium, devices } = H
@@ -23,32 +23,29 @@ const MANY_LINES = 'Milk\nEggs\nBread\nCoffee\nLAST ITEM'
     const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message))
     await p.clock.install({ time: new Date('2026-12-09T10:00:00-06:00') })
     await p.goto(APP + '/productivity?tab=notes'); await p.waitForTimeout(1800); await H.openFolds(p); await p.waitForTimeout(300)
-    const row = (title) => p.locator('.note-row').filter({ has: p.getByText(title, { exact: true }) }).first()
-    const state = async (title) => { const r = row(title); const body = r.locator('.note-body'); const has = await body.count()
-      return { folded: await r.getAttribute('data-note-folded'), button: (await r.locator('.note-more').count()) ? (await r.locator('.note-more').innerText()).trim() : 'none',
-        bodyHeight: has ? Math.round((await body.boundingBox()).height) : 0, cutOff: has ? await body.evaluate((e) => e.scrollHeight > e.clientHeight + 1) : false } }
-    const before = { short: await state('Short note'), long: await state('Long note'), lines: await state('Shopping'), empty: await state('Title only') }
+    const row = (title) => p.locator('details.note-row').filter({ has: p.getByText(title, { exact: true }) }).first()
+    const isOpen = (title) => row(title).evaluate((d) => d.open)
     const r = {
-      rowsShown: await p.locator('.note-row').count(),
-      shortShownWhole: before.short.folded === 'no' && before.short.button === 'none' && !before.short.cutOff,
-      longFolded: before.long.folded === 'yes' && before.long.button === 'Show more ▾' && before.long.cutOff,
-      manyLinesFolded: before.lines.folded === 'yes' && before.lines.cutOff,
-      titleOnlyHasNoButton: before.empty.button === 'none',
-      foldedIsTwoLines: before.long.bodyHeight <= 62,   // two lines at 1.6 line height of .85rem
+      rowsShown: await p.locator('details.note-row').count(),
+      allStartClosed: await p.locator('details.note-row').evaluateAll((ds) => ds.every((d) => !d.open)),
+      closedRowShowsCategoryAndDate: /Faith · Dec 7/.test(await row('Long note').locator('summary').innerText()),
+      closedRowHidesTheText: !(await row('Long note').locator('.note-body').isVisible()),
+      closedRowsAreOneRowTall: (await row('Long note').boundingBox()).height <= 64,
     }
-    await row('Long note').locator('.note-more').click(); await p.waitForTimeout(200)
-    const opened = await state('Long note')
-    r.opensOnButton = opened.folded === 'no' && opened.button === 'Show less ▴' && !opened.cutOff && opened.bodyHeight > before.long.bodyHeight * 2
-    r.othersStayFolded = (await state('Shopping')).folded === 'yes'
-    await row('Long note').locator('.note-body').click(); await p.waitForTimeout(200)
-    r.closesOnTextTap = (await state('Long note')).folded === 'yes'
-    await row('Shopping').locator('.note-body').click(); await p.waitForTimeout(200)
-    r.opensOnTextTap = (await state('Shopping')).folded === 'no'
-    r.editAndDeleteStillThere = (await row('Long note').getByTitle('Edit note').count()) === 1 && (await row('Long note').getByTitle('Delete note').count()) === 1
+    await row('Long note').locator('summary').click(); await p.waitForTimeout(200)
+    r.opensOnTap = (await isOpen('Long note')) && (await row('Long note').locator('.note-body').isVisible()) && /Three things I want to remember/.test(await row('Long note').innerText())
+    r.wholeNoteShown = await row('Long note').locator('.note-body').evaluate((e) => e.scrollHeight <= e.clientHeight + 1)
+    r.othersStayClosed = !(await isOpen('Shopping'))
+    r.editAndDeleteInsideTheOpenBox = (await row('Long note').getByTitle('Edit note').isVisible()) && (await row('Long note').getByTitle('Delete note').isVisible())
+    await row('Long note').locator('summary').click(); await p.waitForTimeout(200)
+    r.closesOnSecondTap = !(await isOpen('Long note'))
+    await row('Title only').locator('summary').click(); await p.waitForTimeout(200)
+    r.titleOnlyNoteOpensToItsButtons = (await row('Title only').getByTitle('Edit note').isVisible()) && (await row('Title only').locator('.note-body').count()) === 0
     await p.getByPlaceholder('Search notes...').fill('LAST ITEM'); await p.waitForTimeout(300)
-    r.searchFindsTextInsideAFoldedNote = (await p.locator('.note-row').count()) === 1
+    r.searchFindsTextInsideAClosedNote = (await p.locator('details.note-row').count()) === 1
     await p.getByPlaceholder('Search notes...').fill(''); await p.waitForTimeout(200)
     r.noSidewaysScroll = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    await row('Long note').locator('summary').click(); await p.waitForTimeout(200)
     if (name === 'phone') await p.locator('section.card').filter({ hasText: 'My Notes' }).first().screenshot({ path: H.OUT + '/notes-fold.png' })
     out[name] = r; await ctx.close()
   }

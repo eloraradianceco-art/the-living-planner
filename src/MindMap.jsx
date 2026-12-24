@@ -197,33 +197,34 @@ function MapStarter({ onCreate, onCancel, first }) {
   )
 }
 
-// Every map, in one folded row (2026-12-09). Maps were always saved as you worked, and starting a new one kept the old
-// ones, but the only way back was a small dropdown and "Delete map" appeared only with the center idea selected.
+// Every saved map as its own drop-down box under the map (2026-12-24): the title, with its size and date under it.
+// Open, it offers Open and Delete.
 function SavedMaps({ list, currentId, onOpen, onDelete }) {
   if (!list.length) return null
   const byNewest = list.slice().sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
   const when = (m) => { const t = m.updatedAt || m.createdAt; if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) } catch { return '' } }
   return (
-    <details className="mm-saved">
-      <summary>
-        <span aria-hidden="true">🗂️</span>
-        <span className="mm-saved-label">Saved maps<span className="mm-saved-sub">{list.length} map{list.length === 1 ? '' : 's'} · saved as you work</span></span>
-        <span aria-hidden="true" className="fold-caret">▾</span>
-      </summary>
-      <ul className="mm-saved-list">
-        {byNewest.map((m) => {
-          const ideas = Math.max(0, (m.nodes || []).length - 1), open = m.id === currentId
-          return (
-            <li key={m.id} className="mm-saved-row" data-map-open={open ? 'yes' : 'no'}>
-              <span className="mm-saved-text"><span className="mm-saved-title">{m.title || 'Untitled map'}</span>
-                <span className="mm-saved-meta">{[`${ideas} idea${ideas === 1 ? '' : 's'}`, when(m), open ? 'open now' : ''].filter(Boolean).join(' · ')}</span></span>
-              {!open && <button type="button" className="ghost-btn mm-small" onClick={() => onOpen(m.id)}>Open</button>}
-              <button type="button" className="ghost-btn mm-small" style={{ color: 'var(--danger)' }} aria-label={`Delete the map ${m.title || 'Untitled map'}`} onClick={() => onDelete(m.id)}>Delete</button>
-            </li>
-          )
-        })}
-      </ul>
-    </details>
+    <div className="mm-saved">
+      <p className="item-fold-heading">Saved maps<span> · {list.length} map{list.length === 1 ? '' : 's'}, saved as you work</span></p>
+      {byNewest.map((m) => {
+        const ideas = Math.max(0, (m.nodes || []).length - 1), open = m.id === currentId
+        return (
+          <details key={m.id} className="item-fold mm-saved-row" data-map-open={open ? 'yes' : 'no'}>
+            <summary>
+              <span className="item-fold-label"><span className="item-fold-title">{m.title || 'Untitled map'}</span>
+                <span className="item-fold-sub">{[`${ideas} idea${ideas === 1 ? '' : 's'}`, when(m), open ? 'open now' : ''].filter(Boolean).join(' · ')}</span></span>
+              <span aria-hidden="true" className="fold-caret">▾</span>
+            </summary>
+            <div className="item-fold-body">
+              <div className="item-fold-actions">
+                {!open && <button type="button" className="ghost-btn mm-small" onClick={() => onOpen(m.id)}>Open</button>}
+                <button type="button" className="ghost-btn mm-small" style={{ color: 'var(--danger)' }} aria-label={`Delete the map ${m.title || 'Untitled map'}`} onClick={() => onDelete(m.id)}>Delete</button>
+              </div>
+            </div>
+          </details>
+        )
+      })}
+    </div>
   )
 }
 
